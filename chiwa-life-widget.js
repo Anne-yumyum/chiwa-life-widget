@@ -48,11 +48,21 @@ const SCENES = {
   "room-hobby-knitting": ["pokopoko-hobby-knitting.webp", "編み物"],
   "room-hobby-plants": ["pokopoko-hobby-plants.webp", "観葉植物のお世話"],
   "room-hobby-movie": ["pokopoko-hobby-movie.webp", "映画鑑賞"],
-  "rare-morning-bath": ["pokopoko-rare-morning-bath.webp", "朝風呂"],
-  "rare-potatochips": ["pokopoko-rare-potatochips.webp", "ベッドでポテチ"],
-  "rare-messy": ["pokopoko-rare-messy.webp", "散らかった部屋"],
-  "rare-cupnoodle": ["pokopoko-rare-cupnoodle.webp", "カップ麺の夜"],
-  "rare-nightowl": ["pokopoko-rare-nightowl.webp", "夜更かしスマホ"],
+  "outing-bakery": ["pokopoko-bakery.webp", "パン屋さんでお買い物"],
+  "outing-bookstore": ["pokopoko-bookstore.webp", "本屋さん"],
+  "outing-museum": ["pokopoko-museum.webp", "美術館"],
+  "outing-supermarket": ["pokopoko-supermarket.webp", "スーパーでお買い物"],
+  "room-cooking": ["pokopoko-cooking.webp", "夕ごはん作り"],
+  "room-stuffed-tea": ["pokopoko-stuffed-tea.webp", "ぬいぐるみとお茶会"],
+  "outing-rainy-walk": ["pokopoko-rainy-walk.webp", "雨の日散歩"],
+  "outing-picnic": ["pokopoko-picnic.webp", "ピクニック"],
+  "room-outfit-choosing": ["pokopoko-outfit-choosing.webp", "コーデ選び"],
+  "outing-sauna": ["pokopoko-sauna.webp", "サウナ"],
+  "room-rare-morning-bath": ["pokopoko-rare-morning-bath.webp", "朝風呂"],
+  "room-rare-potatochips": ["pokopoko-rare-potatochips.webp", "ベッドでポテチ"],
+  "room-rare-messy": ["pokopoko-rare-messy.webp", "散らかった部屋"],
+  "room-rare-cupnoodle": ["pokopoko-rare-cupnoodle.webp", "カップ麺の夜"],
+  "room-rare-nightowl": ["pokopoko-rare-nightowl.webp", "夜更かしスマホ"],
 };
 
 // 略記
@@ -68,20 +78,33 @@ const BED = "room-bed-gorogoro", STEAMER = "room-face-steamer",
   BATH = "room-night-bath", NSKIN = "room-night-skincare",
   STRETCH = "room-night-stretch", STRETCHB = "room-night-stretch-b",
   DIARY = "room-night-diary", NREAD = "room-night-reading",
-  HAND = "room-hand-care", SLEEP = "room-night-sleep";
+  HAND = "room-hand-care", SLEEP = "room-night-sleep",
+  BAKERY = "outing-bakery", BOOKSTORE = "outing-bookstore",
+  MUSEUM = "outing-museum", SUPERMARKET = "outing-supermarket",
+  COOKING = "room-cooking", STUFFED = "room-stuffed-tea",
+  RAINY = "outing-rainy-walk", PICNIC = "outing-picnic",
+  OUTFIT = "room-outfit-choosing", SAUNA = "outing-sauna";
 
 const SALON = ["outing-nail", "outing-salon", "outing-hair-salon", "outing-hair-set", "outing-head-spa"];
-const SHOP = ["outing-shopping", "outing-depacos", "outing-flower-shop"];
+const SHOP = ["outing-shopping", "outing-depacos", "outing-flower-shop",
+  BAKERY, BOOKSTORE, SUPERMARKET];
 const HOBBY = ["room-hobby-embroidery", "room-hobby-baking", "room-hobby-puzzle",
   "room-hobby-knitting", "room-hobby-plants", "room-hobby-movie"];
+const HOBBY_DAY = HOBBY.concat([STUFFED]);
 const HOME_DAY = [HOMECAFE, DREAD, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, LAUNDRY, BED, DRESSER];
-const EVENING_HOME = ["room-hobby-movie", SPLURGE, CARDBOARD, FRIDGE, PERFUME, HOMECAFE, DREAD, BAG];
-const NIGHT_SCENES = [DINNER, BATH, NSKIN, STRETCH, STRETCHB, DIARY, NREAD, HAND];
-const RARE_SCENES = ["rare-morning-bath", "rare-potatochips", "rare-messy", "rare-cupnoodle", "rare-nightowl"];
+const EVENING_HOME = ["room-hobby-movie", SPLURGE, CARDBOARD, FRIDGE, PERFUME, HOMECAFE, DREAD, BAG, STUFFED];
+const NIGHT_SCENES = [DINNER, BATH, NSKIN, STRETCH, STRETCHB, DIARY, NREAD, HAND, SAUNA];
+// Daytime outings. The sauna is not here: it is the night bath's
+// alternative at 19:00, after she is home for the evening.
+const OUTING = SALON.concat(["outing-depacos", "outing-flower-shop",
+  "outing-shopping", TEA, GYM, SPA, CONV, LUNCH, CAFEWORK,
+  BAKERY, BOOKSTORE, MUSEUM, SUPERMARKET, PICNIC, RAINY]);
+const RARE_SCENES = ["room-rare-morning-bath", "room-rare-potatochips", "room-rare-messy", "room-rare-cupnoodle", "room-rare-nightowl"];
 const PAJAMA = [BED, MSKIN, STEAMER, LAUNDRY, FRUIT, DINNER, BATH, NSKIN,
-  STRETCH, STRETCHB, DIARY, NREAD, HAND].concat(RARE_SCENES);
-const SHOPPING_SET = ["outing-shopping", "outing-depacos", "outing-flower-shop", CONV];
-const FOLLOW_SET = [SPLURGE, CARDBOARD, BAG, FRIDGE, PERFUME, DRESSER, HOMECAFE];
+  STRETCH, STRETCHB, DIARY, NREAD, HAND, OUTFIT, COOKING].concat(RARE_SCENES);
+const SHOPPING_SET = ["outing-shopping", "outing-depacos", "outing-flower-shop", CONV,
+  BAKERY, SUPERMARKET];
+const FOLLOW_SET = [SPLURGE, CARDBOARD, BAG, FRIDGE, PERFUME, DRESSER, HOMECAFE, COOKING];
 const COUNT_CAPS = {
   [WORK]: 4, [CAFEWORK]: 2, [HOMECAFE]: 3, [DREAD]: 3, [BED]: 4, [BAG]: 3,
   [SPLURGE]: 3, [DIARY]: 2, [NREAD]: 2, [FRIDGE]: 3, [DRESSER]: 3,
@@ -148,14 +171,14 @@ function rareRaw(dateStr) {
   const bath = rng(), potato = rng(), messy = rng(), cup = rng(), owl = rng();
   const rest = dayKindOf(dateStr) === "rest";
   let type = null;
-  if (bath < 0.04) type = "rare-morning-bath";
-  else if (rest && potato < 0.07) type = "rare-potatochips";
-  else if (rest && messy < 0.07) type = "rare-messy";
-  else if (cup < 0.04) type = "rare-cupnoodle";
-  else if (owl < 0.035) type = "rare-nightowl";
+  if (bath < 0.04) type = "room-rare-morning-bath";
+  else if (rest && potato < 0.07) type = "room-rare-potatochips";
+  else if (rest && messy < 0.07) type = "room-rare-messy";
+  else if (cup < 0.04) type = "room-rare-cupnoodle";
+  else if (owl < 0.035) type = "room-rare-nightowl";
   if (!type) return null;
   let lazySlot = null;
-  if (type === "rare-potatochips" || type === "rare-messy") {
+  if (type === "room-rare-potatochips" || type === "room-rare-messy") {
     lazySlot = pick(rng, [54, 56, 58, 60, 62, 64, 66, 68, 70]);
   }
   return { type, lazySlot };
@@ -182,41 +205,44 @@ function phasePool(slot, kind, wet, clear) {
     case 26: return [STEAMER];
     case 28: return [MSKIN];
     case 30: return [FRUIT];
-    case 32: return work ? [DRESSER] : [LAUNDRY, HOMECAFE];
-    case 34: return work ? [PERFUME, FRIDGE] : [HOMECAFE, DREAD];
-    case 36: return work ? [WORK] : [DREAD, HOMECAFE, FRIDGE];
+    case 32: return work ? [DRESSER, OUTFIT] : [LAUNDRY, HOMECAFE, OUTFIT];
+    case 34: return work ? [PERFUME, FRIDGE, OUTFIT] : [HOMECAFE, DREAD, OUTFIT];
+    case 36: return work ? [WORK] : [DREAD, HOMECAFE, FRIDGE, OUTFIT];
     case 38: return work ? [FRIDGE, CARDBOARD, WORK] : [DRESSER, PERFUME, FRIDGE];
     case 40: return work ? [WORK]
-      : (wet ? HOBBY.concat(HOME_DAY) : [FRIDGE, PERFUME, DREAD, HOMECAFE]);
+      : (wet ? HOBBY_DAY.concat(HOME_DAY) : [FRIDGE, PERFUME, DREAD, HOMECAFE]);
     case 42: return work ? [CARDBOARD, DREAD, HOMECAFE]
-      : (wet ? HOME_DAY.slice() : (clear ? SHOP.concat(SHOP) : HOME_DAY.slice()));
+      : (wet ? [RAINY].concat(HOME_DAY)
+             : (clear ? SHOP.concat(SHOP, [MUSEUM]) : HOME_DAY.slice()));
     case 44: return work ? [CAFEWORK]
-      : (wet ? ["outing-flower-shop", "outing-depacos"].concat(HOME_DAY)
-             : SALON.concat(SALON, SHOP));
-    case 46: return work ? [LUNCH] : [TEA];
+      : (wet ? [RAINY, "outing-flower-shop", "outing-depacos"].concat(HOME_DAY)
+             : SALON.concat(SALON, SHOP, [MUSEUM]));
+    case 46: return work ? [LUNCH] : (clear ? [TEA, PICNIC] : [TEA]);
     case 48: return work
-      ? (wet ? [CAFEWORK, "outing-flower-shop"]
-             : ["outing-flower-shop", "outing-depacos", CAFEWORK])
-      : (wet ? HOME_DAY.slice() : SHOP.concat([GYM], SALON));
-    case 50: return work ? [CAFEWORK, "outing-depacos", "outing-flower-shop"]
-      : (wet ? HOME_DAY.slice() : [GYM, SPA].concat(SHOP, SALON));
+      ? (wet ? [CAFEWORK, "outing-flower-shop", BAKERY, BOOKSTORE, RAINY]
+             : ["outing-flower-shop", "outing-depacos", CAFEWORK, BAKERY, BOOKSTORE])
+      : (wet ? [RAINY].concat(HOME_DAY) : SHOP.concat([GYM, MUSEUM], SALON));
+    case 50: return work ? [CAFEWORK, "outing-depacos", "outing-flower-shop", BAKERY, SUPERMARKET]
+      : (wet ? [RAINY].concat(HOME_DAY) : [GYM, SPA, MUSEUM].concat(SHOP, SALON));
     case 52: return work ? [WORK] : [BAG, SPLURGE, CARDBOARD].concat(HOME_DAY);
-    case 54: return work ? [DREAD, HOMECAFE, FRIDGE, CARDBOARD] : HOBBY.slice();
+    case 54: return work ? [DREAD, HOMECAFE, FRIDGE, CARDBOARD] : HOBBY_DAY.slice();
     case 56: return work ? [WORK] : HOME_DAY.slice();
     case 58: return work ? [HOMECAFE, DREAD, CARDBOARD, FRIDGE] : HOME_DAY.slice();
     case 60: return work
-      ? (wet ? [CONV, GYM] : [GYM, "outing-shopping", CONV, "outing-depacos"])
-      : HOBBY.slice();
+      ? (wet ? [CONV, GYM, BAKERY, BOOKSTORE, SUPERMARKET, RAINY]
+             : [GYM, "outing-shopping", CONV, "outing-depacos", BAKERY, BOOKSTORE, MUSEUM, SUPERMARKET])
+      : HOBBY_DAY.slice();
     case 62: return work
-      ? (wet ? [BAG, CONV] : ["outing-shopping", CONV, "outing-flower-shop", GYM])
+      ? (wet ? [BAG, CONV, BAKERY, SUPERMARKET, RAINY]
+             : ["outing-shopping", CONV, "outing-flower-shop", GYM, BAKERY, BOOKSTORE, MUSEUM, SUPERMARKET])
       : HOME_DAY.slice();
     case 64: return work ? [CONV, BAG] : EVENING_HOME.slice();
     case 66: return [BAG].concat(EVENING_HOME);
     case 68: return EVENING_HOME.slice();
     case 70: return EVENING_HOME.slice();
-    case 72: return [PERFUME, DRESSER, FRIDGE, CARDBOARD, HOMECAFE];
+    case 72: return [COOKING, PERFUME, DRESSER, FRIDGE, CARDBOARD, HOMECAFE];
     case 74: return [DINNER];
-    case 76: return [BATH];
+    case 76: return [BATH, BATH, SAUNA];
     case 78: return [NSKIN];
     case 80: return [STRETCH];
     case 82: return [DIARY];
@@ -230,11 +256,11 @@ function phasePool(slot, kind, wet, clear) {
 
 function widenPool(slot, kind) {
   const min = slot * 15;
-  if (min < 600) return [DRESSER, PERFUME, FRIDGE, HOMECAFE, DREAD, LAUNDRY];
+  if (min < 600) return [DRESSER, PERFUME, FRIDGE, HOMECAFE, DREAD, LAUNDRY, OUTFIT];
   if (min < 1050) return kind === "work"
     ? [WORK, CAFEWORK, HOMECAFE, DREAD, FRIDGE, CARDBOARD, PERFUME, BAG]
-    : [HOMECAFE, DREAD].concat(HOBBY, [FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, DRESSER, LAUNDRY, BED]);
-  if (min < 1110) return [FRIDGE, PERFUME, DRESSER, CARDBOARD, HOMECAFE, BAG, SPLURGE, DREAD];
+    : [HOMECAFE, DREAD].concat(HOBBY, [STUFFED, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, DRESSER, LAUNDRY, BED]);
+  if (min < 1110) return [COOKING, STUFFED, FRIDGE, PERFUME, DRESSER, CARDBOARD, HOMECAFE, BAG, SPLURGE, DREAD];
   return [NSKIN, STRETCH, DIARY, NREAD, HAND, STRETCHB, DRESSER, PERFUME, BED];
 }
 
@@ -249,10 +275,10 @@ function simulateDay(dateStr, opts) {
   const clear = weather === "晴れ" || weather === "風";
   const rare = rareEffective(dateStr);
   const tomorrowRare = rareEffective(addDays(dateStr, 1));
-  const bathCancelTonight = !!tomorrowRare && tomorrowRare.type === "rare-morning-bath";
+  const bathCancelTonight = !!tomorrowRare && tomorrowRare.type === "room-rare-morning-bath";
   const excluded = new Set(opts.excluded || []);
-  if (rare && (rare.type === "rare-potatochips" || rare.type === "rare-messy")) {
-    SALON.concat(["outing-shopping", "outing-depacos", "outing-flower-shop", CONV, TEA, GYM, SPA])
+  if (rare && (rare.type === "room-rare-potatochips" || rare.type === "room-rare-messy")) {
+    SALON.concat(SHOPPING_SET, [TEA, GYM, SPA, BOOKSTORE, MUSEUM, PICNIC, RAINY])
       .forEach((s) => excluded.add(s));
   }
 
@@ -270,9 +296,9 @@ function simulateDay(dateStr, opts) {
     if ((carry.counts[scene] || 0) >= cap) return false;
     if (carry.salonDone && SALON.includes(scene)) return false;
     if (scene === FRUIT && carry.breakfastDone) return false;
-    if ((scene === LUNCH || scene === TEA) && carry.lunchDone) return false;
+    if ((scene === LUNCH || scene === TEA || scene === PICNIC) && carry.lunchDone) return false;
     if (scene === DINNER && carry.dinnerDone) return false;
-    if ((scene === BATH || scene === SPA) && carry.bathDone) return false;
+    if ((scene === BATH || scene === SPA || scene === SAUNA) && carry.bathDone) return false;
     if (NIGHT_SCENES.includes(scene) && min < 1050) return false;
     if ([MSKIN, STEAMER, FRUIT].includes(scene) && min >= 600) return false;
     if (scene === LAUNDRY && min >= 1020) return false;
@@ -281,8 +307,22 @@ function simulateDay(dateStr, opts) {
     if (scene === LUNCH && !(min >= 660 && min < 840)) return false;
     if ((scene === WORK || scene === CAFEWORK) &&
         !(kind === "work" && min >= 540 && min < 1020)) return false;
-    if (SALON.concat(["outing-shopping", "outing-depacos", "outing-flower-shop", GYM, SPA]).includes(scene) &&
+    if (SALON.concat(["outing-shopping", "outing-depacos", "outing-flower-shop", GYM, SPA,
+        BAKERY, BOOKSTORE, MUSEUM, SUPERMARKET, PICNIC, RAINY]).includes(scene) &&
         !(min >= 600 && min < 1050)) return false;
+    if (scene === OUTFIT && min >= 600) return false;
+    if (scene === COOKING) {
+      if (min < 1020 || min >= 1110) return false;
+      if (rngFrom("hakoniwa-cooking:" + dateStr)() >= 0.6) return false;
+    }
+    if (scene === STUFFED) {
+      if (min < 600 || min >= 1110) return false;
+      if (rngFrom("hakoniwa-stuffed-tea:" + dateStr)() >= 0.35) return false;
+    }
+    if (scene === RAINY && !wet) return false;
+    if (scene === PICNIC &&
+        (!clear || kind !== "rest" || min < 660 || min >= 960)) return false;
+    if (scene === SAUNA && (min < 1080 || min >= 1290)) return false;
     if (scene === CONV && !(min >= 900 && min < 1140)) return false;
     if ([SPLURGE, CARDBOARD, BAG].includes(scene) && min < 600) return false;
     if (scene === TEA && !(min >= 660 && min < 960)) return false;
@@ -292,13 +332,14 @@ function simulateDay(dateStr, opts) {
     }
     if (scene === DINNER && !(min >= 1050 && min < 1200)) return false;
     if (scene === BATH && !(min >= 1080 && min < 1290)) return false;
-    const isOuting = scene.startsWith("outing-");
+    const isOuting = OUTING.includes(scene);
     if (isOuting && (carry.bathDone || carry.eveningHome)) return false;
     if (carry.bathDone && min >= 1080 &&
         !NIGHT_SCENES.concat([BED, DRESSER, PERFUME]).includes(scene)) return false;
     if (carry.hasGoneOut && min >= 600 && min < 1050 && PAJAMA.includes(scene)) return false;
     if (kind === "work" && min >= 540 && min < 900 &&
-        SALON.concat([GYM, SPA, "outing-shopping", CONV, SPLURGE]).includes(scene)) return false;
+        SALON.concat([GYM, SPA, "outing-shopping", CONV, SPLURGE,
+          MUSEUM, PICNIC, SAUNA, COOKING]).includes(scene)) return false;
     return true;
   }
 
@@ -310,27 +351,33 @@ function simulateDay(dateStr, opts) {
   function chooseScene(slot, rng) {
     // レア / 風呂キャン上書き (pick 消費なし)
     if (rare) {
-      if (rare.type === "rare-morning-bath" && slot === 28) return rare.type;
-      if (rare.type === "rare-cupnoodle" && slot === 74) return rare.type;
-      if ((rare.type === "rare-potatochips" || rare.type === "rare-messy") &&
+      if (rare.type === "room-rare-morning-bath" && slot === 28) return rare.type;
+      if (rare.type === "room-rare-cupnoodle" && slot === 74) return rare.type;
+      if ((rare.type === "room-rare-potatochips" || rare.type === "room-rare-messy") &&
           slot === rare.lazySlot) return rare.type;
-      if (rare.type === "rare-nightowl" && (slot === 92 || slot === 94)) return rare.type;
+      if (rare.type === "room-rare-nightowl" && (slot === 92 || slot === 94)) return rare.type;
     }
     if (bathCancelTonight && slot === 76 && !carry.bathDone && carry.prevScene !== BED) {
       return BED;
     }
     if (slot < 24 || slot > 90) return SLEEP;
 
-    let pool = phasePool(slot, kind, wet, clear).filter((s) => eligible(s, slot));
-    if (carry.shoppingPending && pool.length) {
+    const rawPool = phasePool(slot, kind, wet, clear);
+    let pool = rawPool.filter((s) => eligible(s, slot));
+    if (carry.shoppingPending) {
       const follow = pool.filter((s) => FOLLOW_SET.includes(s));
       if (follow.length) pool = follow;
-      else if (!pool.some((s) => s.startsWith("outing-"))) {
-        pool = FOLLOW_SET.filter((s) => eligible(s, slot));
+      else if (!rawPool.some((s) => OUTING.includes(s))) {
+        const putAway = FOLLOW_SET.filter((s) => eligible(s, slot));
+        if (putAway.length) pool = putAway;
       }
     }
     if (!pool.length) {
       pool = widenPool(slot, kind).filter((s) => eligible(s, slot));
+      if (carry.shoppingPending) {
+        const follow = pool.filter((s) => FOLLOW_SET.includes(s));
+        if (follow.length) pool = follow;
+      }
     }
     if (pool.length) return pick(rng, minCountOnly(pool));
     // 緩和条件
@@ -348,11 +395,11 @@ function simulateDay(dateStr, opts) {
     carry.counts[scene] = (carry.counts[scene] || 0) + 1;
     if (SALON.includes(scene)) carry.salonDone = true;
     if (scene === FRUIT) carry.breakfastDone = true;
-    if (scene === LUNCH || scene === TEA) carry.lunchDone = true;
-    if (scene === DINNER || scene === "rare-cupnoodle") carry.dinnerDone = true;
-    if (scene === BATH || scene === SPA) carry.bathDone = true;
-    if (scene.startsWith("outing-")) carry.hasGoneOut = true;
-    if (slot >= 62 && !scene.startsWith("outing-")) carry.eveningHome = true;
+    if (scene === LUNCH || scene === TEA || scene === PICNIC) carry.lunchDone = true;
+    if (scene === DINNER || scene === "room-rare-cupnoodle") carry.dinnerDone = true;
+    if (scene === BATH || scene === SPA || scene === SAUNA) carry.bathDone = true;
+    if (OUTING.includes(scene)) carry.hasGoneOut = true;
+    if (slot >= 62 && !OUTING.includes(scene)) carry.eveningHome = true;
     if (SHOPPING_SET.includes(scene)) carry.shoppingPending = true;
     else if (FOLLOW_SET.includes(scene)) carry.shoppingPending = false;
   }
@@ -370,26 +417,77 @@ function simulateDay(dateStr, opts) {
   return { date: dateStr, kind, weather, mood, rare, scenes };
 }
 
+// 前日の大きな出来事として記録される条件 (スペースの EVENT_KINDS と同じ)。
+// シーンが起きても、働く日のお花屋さん・デパコスの用事や、16時前の
+// コンビニ、10時台のお買い物のように記録されない場合は翌日休ませない。
+const SPECIAL_EVENT_RULES = {
+  "outing-nail": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-salon": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-hair-salon": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-hair-set": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-head-spa": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-shopping": { dayKind: "rest", bands: ["昼", "夕方"], hours: [10, 18] },
+  "outing-depacos": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-flower-shop": { dayKind: "rest", bands: ["朝", "昼", "夕方"], hours: [10, 19] },
+  "outing-afternoon-tea": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-gym": { bands: ["昼", "夕方"] },
+  "outing-hotel-spa": { dayKind: "rest", bands: ["昼", "夕方"] },
+  "outing-convenience": { dayKind: "work", bands: ["夕方", "夜"] },
+  "outing-bakery": { bands: ["朝", "昼", "夕方"], hours: [10, 18] },
+  "outing-bookstore": { bands: ["朝", "昼", "夕方"], hours: [10, 18] },
+  "outing-museum": { bands: ["朝", "昼", "夕方"], hours: [10, 18] },
+  "outing-supermarket": { bands: ["朝", "昼", "夕方"], hours: [10, 18] },
+  "outing-picnic": { dayKind: "rest", bands: ["昼"], hours: [11, 16], weather: "clear" },
+  "outing-sauna": { bands: ["夜"], hours: [19, 22] },
+  "room-rare-potatochips": { dayKind: "rest", bands: ["昼", "夕方"], hours: [13, 18] },
+  "room-rare-messy": { dayKind: "rest", bands: ["昼", "夕方"], hours: [13, 18] },
+  "room-rare-morning-bath": { bands: ["朝"], hours: [6, 10] },
+  "room-rare-cupnoodle": { bands: ["夕方", "夜"], hours: [17, 20] },
+  "room-rare-nightowl": { bands: ["夜"], hours: [23, 24] },
+};
+function bandForSlot(slot, scene) {
+  if (scene === "room-rare-nightowl") return "夜";
+  const min = slot * 15;
+  if (min >= 1380 || min < 360) return "深夜";
+  if (min < 660) return "朝";
+  if (min < 960) return "昼";
+  if (min < 1140) return "夕方";
+  return "夜";
+}
+function specialEventLogged(scene, slot, day) {
+  const rule = SPECIAL_EVENT_RULES[scene];
+  if (!rule) return false;
+  if (rule.dayKind && rule.dayKind !== day.kind) return false;
+  if (!rule.bands.includes(bandForSlot(slot, scene))) return false;
+  const hour = Math.floor(slot / 4);
+  if (rule.hours && (hour < rule.hours[0] || hour >= rule.hours[1])) return false;
+  if (rule.weather === "clear" &&
+      !(day.weather === "晴れ" || day.weather === "風" || day.weather === "風の強い日")) return false;
+  return true;
+}
+// その日の大きな出来事から、翌日に休ませるシーンのセットを作る。
+function nextDayExcluded(day) {
+  const next = new Set();
+  let prevSalon = false, prevShop = false;
+  Object.entries(day.scenes).forEach(([slot, scene]) => {
+    if (!specialEventLogged(scene, Number(slot), day)) return;
+    next.add(scene);
+    if (SALON.includes(scene)) prevSalon = true;
+    if (scene === "outing-shopping" || scene === "outing-depacos") prevShop = true;
+  });
+  if (prevSalon) SALON.forEach((s) => next.add(s));
+  if (prevShop) { next.add("outing-shopping"); next.add("outing-depacos"); }
+  return next;
+}
+
 // 前日除外セット。スペース開始日 2026-12-14 から連鎖シミュレーションする
 // (上限120日。それ以前の誤差は連鎖の中でほぼ収束する)。
 function excludedFromPrevDay(dateStr) {
-  const special = SALON.concat(["outing-shopping", "outing-depacos",
-    "outing-flower-shop", TEA, GYM, SPA, CONV], RARE_SCENES);
   let start = addDays(dateStr, -120);
   if (start < "2026-12-14") start = "2026-12-14";
   let excluded = new Set();
   for (let cur = start; cur < dateStr; cur = addDays(cur, 1)) {
-    const day = simulateDay(cur, { excluded });
-    const next = new Set();
-    let prevSalon = false, prevShop = false;
-    Object.values(day.scenes).forEach((s) => {
-      if (special.includes(s)) next.add(s);
-      if (SALON.includes(s)) prevSalon = true;
-      if (s === "outing-shopping" || s === "outing-depacos") prevShop = true;
-    });
-    if (prevSalon) SALON.forEach((s) => next.add(s));
-    if (prevShop) { next.add("outing-shopping"); next.add("outing-depacos"); }
-    excluded = next;
+    excluded = nextDayExcluded(simulateDay(cur, { excluded }));
   }
   return excluded;
 }
@@ -466,5 +564,5 @@ if (typeof ListWidget !== "undefined" && typeof Script !== "undefined") {
   })();
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { simulateDay, sceneAt, excludedFromPrevDay, rareEffective, SCENES };
+  module.exports = { simulateDay, sceneAt, excludedFromPrevDay, nextDayExcluded, rareEffective, SCENES };
 }

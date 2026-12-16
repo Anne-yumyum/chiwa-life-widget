@@ -5,7 +5,7 @@ const BASE = "https://raw.githubusercontent.com/Anne-yumyum/chiwa-life-widget/ma
 
 // ---------- シーンキー → 画像ファイル / 活動名 ----------
 const SCENES = {
-  "room-bed-gorogoro": ["pokopoko-bed.webp", "ベッドでゴロゴロ"],
+  "room-bed-gorogoro": ["pokopoko-night-bed-gorogoro.webp", "夜のベッドでゴロゴロ"],
   "room-face-steamer": ["pokopoko-steamer-v2.webp", "フェイススチーマー"],
   "room-morning-skincare": ["pokopoko-morning-skincare-v2.webp", "朝のスキンケア"],
   "room-fruit-breakfast": ["pokopoko-fruit-breakfast.webp", "フルーツ朝食"],
@@ -91,7 +91,7 @@ const SHOP = ["outing-shopping", "outing-depacos", "outing-flower-shop",
 const HOBBY = ["room-hobby-embroidery", "room-hobby-baking", "room-hobby-puzzle",
   "room-hobby-knitting", "room-hobby-plants", "room-hobby-movie"];
 const HOBBY_DAY = HOBBY.concat([STUFFED]);
-const HOME_DAY = [HOMECAFE, DREAD, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, LAUNDRY, BED, DRESSER];
+const HOME_DAY = [HOMECAFE, DREAD, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, LAUNDRY, DRESSER];
 const EVENING_HOME = ["room-hobby-movie", SPLURGE, CARDBOARD, FRIDGE, PERFUME, HOMECAFE, DREAD, BAG, STUFFED];
 const NIGHT_SCENES = [DINNER, BATH, NSKIN, STRETCH, STRETCHB, DIARY, NREAD, HAND, SAUNA];
 // Daytime outings. The sauna is not here: it is the night bath's
@@ -152,6 +152,19 @@ function diffDays(dateStr) {
 }
 function dayKindOf(dateStr) { return diffDays(dateStr) % 2 === 0 ? "rest" : "work"; }
 
+// 就寝時刻 (2026-12-16 アンさん「大体22:00には寝よう。遅い時で23:00。
+// レアな夜更かしの日は3:00ぐらいまで起きてる」): 通常22:00、遅い日23:00
+// (日付シードで約3/4が22:00)。2026-12-17から適用し、過ぎたスロットは変えない。
+function bedtimeHourOf(dateStr) {
+  if (dateStr < "2026-12-17") return 23;
+  const rng = rngFrom("hakoniwa-bedtime:" + dateStr);
+  rng(); rng();
+  return rng() < 0.75 ? 22 : 23;
+}
+// 夜更かしの夜の静かなローテーション (22:00-23:30 と翌0:00-2:30、3:00就寝)
+const NIGHTOWL_QUIET = { 88: BED, 90: NREAD, 92: "room-rare-nightowl", 94: BED };
+const NIGHTOWL_EARLY = { 0: DIARY, 2: "room-rare-nightowl", 4: NREAD, 6: BED, 8: "room-rare-nightowl", 10: BED };
+
 // 保存天気と気分 (rng 1回目=天気, 2回目=mood)
 function savedWeatherAndMood(dateStr) {
   const rng = rngFrom("hakoniwa:" + dateStr);
@@ -198,12 +211,12 @@ function rareEffective(dateStr) {
 }
 
 // ---------- phasePool ----------
-function phasePool(slot, kind, wet, clear) {
+function phasePool(slot, kind, wet, clear, bedtimeHour, nightowl) {
   const work = kind === "work";
   switch (slot) {
-    case 24: return [BED];
+    case 24: return [MSKIN];
     case 26: return [STEAMER];
-    case 28: return [MSKIN];
+    case 28: return [OUTFIT];
     case 30: return [FRUIT];
     case 32: return work ? [DRESSER, OUTFIT] : [LAUNDRY, HOMECAFE, OUTFIT];
     case 34: return work ? [PERFUME, FRIDGE, OUTFIT] : [HOMECAFE, DREAD, OUTFIT];
@@ -247,7 +260,7 @@ function phasePool(slot, kind, wet, clear) {
     case 80: return [STRETCH];
     case 82: return [DIARY];
     case 84: return [NREAD];
-    case 86: return [HAND];
+    case 86: return (bedtimeHour === 22 && !nightowl) ? [BED] : [HAND];
     case 88: return [STRETCHB];
     case 90: return [BED];
     default: return [SLEEP];
@@ -259,7 +272,7 @@ function widenPool(slot, kind) {
   if (min < 600) return [DRESSER, PERFUME, FRIDGE, HOMECAFE, DREAD, LAUNDRY, OUTFIT];
   if (min < 1050) return kind === "work"
     ? [WORK, CAFEWORK, HOMECAFE, DREAD, FRIDGE, CARDBOARD, PERFUME, BAG]
-    : [HOMECAFE, DREAD].concat(HOBBY, [STUFFED, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, DRESSER, LAUNDRY, BED]);
+    : [HOMECAFE, DREAD].concat(HOBBY, [STUFFED, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE, DRESSER, LAUNDRY]);
   if (min < 1110) return [COOKING, STUFFED, FRIDGE, PERFUME, DRESSER, CARDBOARD, HOMECAFE, BAG, SPLURGE, DREAD];
   return [NSKIN, STRETCH, DIARY, NREAD, HAND, STRETCHB, DRESSER, PERFUME, BED];
 }
@@ -274,6 +287,10 @@ function simulateDay(dateStr, opts) {
   const wet = weather === "雨" || weather === "雪";
   const clear = weather === "晴れ" || weather === "風";
   const rare = rareEffective(dateStr);
+  const bedtimeHour = bedtimeHourOf(dateStr);
+  const nightowl = !!rare && rare.type === "room-rare-nightowl";
+  const prevRare = rareEffective(addDays(dateStr, -1));
+  const nightowlContinuation = !!prevRare && prevRare.type === "room-rare-nightowl";
   const tomorrowRare = rareEffective(addDays(dateStr, 1));
   const bathCancelTonight = !!tomorrowRare && tomorrowRare.type === "room-rare-morning-bath";
   const excluded = new Set(opts.excluded || []);
@@ -302,8 +319,9 @@ function simulateDay(dateStr, opts) {
     if (NIGHT_SCENES.includes(scene) && min < 1050) return false;
     if ([MSKIN, STEAMER, FRUIT].includes(scene) && min >= 600) return false;
     if (scene === LAUNDRY && min >= 1020) return false;
-    if (scene === BED && min >= 600 && min < 1320 &&
-        !(kind === "rest" && min >= 780 && min < 1020)) return false;
+    // 夜のベッドは夕方〜寝る前だけ (22:00ちょうどはストレッチ枠。
+    // 夜更かしの静かなローテーションはこの判定を通らない)
+    if (scene === BED && (min < 1080 || min >= 1380 || min === 1320)) return false;
     if (scene === LUNCH && !(min >= 660 && min < 840)) return false;
     if ((scene === WORK || scene === CAFEWORK) &&
         !(kind === "work" && min >= 540 && min < 1020)) return false;
@@ -355,14 +373,18 @@ function simulateDay(dateStr, opts) {
       if (rare.type === "room-rare-cupnoodle" && slot === 74) return rare.type;
       if ((rare.type === "room-rare-potatochips" || rare.type === "room-rare-messy") &&
           slot === rare.lazySlot) return rare.type;
-      if (rare.type === "room-rare-nightowl" && (slot === 92 || slot === 94)) return rare.type;
+      // 夜更かしの夜は下の静かなローテーションで決める
     }
     if (bathCancelTonight && slot === 76 && !carry.bathDone && carry.prevScene !== BED) {
       return BED;
     }
+    // 夜更かし: 22:00-23:30 と翌0:00-2:30 は静かなローテーション、3:00就寝
+    if (nightowl && NIGHTOWL_QUIET[slot]) return NIGHTOWL_QUIET[slot];
+    if (nightowlContinuation && NIGHTOWL_EARLY[slot]) return NIGHTOWL_EARLY[slot];
     if (slot < 24 || slot > 90) return SLEEP;
+    if (!nightowl && slot >= bedtimeHour * 4) return SLEEP;
 
-    const rawPool = phasePool(slot, kind, wet, clear);
+    const rawPool = phasePool(slot, kind, wet, clear, bedtimeHour, nightowl);
     let pool = rawPool.filter((s) => eligible(s, slot));
     if (carry.shoppingPending) {
       const follow = pool.filter((s) => FOLLOW_SET.includes(s));

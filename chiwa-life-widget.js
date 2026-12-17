@@ -277,8 +277,23 @@ function widenPool(slot, kind) {
   return [NSKIN, STRETCH, DIARY, NREAD, HAND, STRETCHB, DRESSER, PERFUME, BED];
 }
 
+// ---------- 因果の連鎖 (2026-12-17 アンさん「因果の連鎖を入れて」) ----------
+// 2026-12-18から、前の行動が次の行動の理由になる。スーパー→料理→夕食、
+// パン屋→翌朝の朝食/おうちカフェ、買い物→開封→翌日使う、洗濯→翌日たたむ、
+// サロンの同じ施術は数日繰り返さない、花瓶の花、本屋の本を数日読む、
+// 散らかった翌日は片付け、夜更かしの翌日は眠い朝と早寝、ジムの夜はケア。
+// スペース側 (server/src/moments.ts) と同じシード付き確率ゲート・重みを、
+// 同じシーン履歴から再現するので、両方で同じシーンが出る。
+const CAUSAL_START_DATE = "2026-12-18";
+function causalGate(dateStr, name, probability) {
+  if (dateStr < CAUSAL_START_DATE) return false;
+  const rng = rngFrom("hakoniwa-causal:" + name + ":" + dateStr);
+  rng(); rng();
+  return rng() < probability;
+}
+
 // ---------- 1日のシミュレーション ----------
-// opts: { weatherOverride, excluded:Set, upToSlot }
+// opts: { weatherOverride, excluded:Set, upToSlot, history:[{date,scenes}] }
 function simulateDay(dateStr, opts) {
   opts = opts || {};
   const kind = dayKindOf(dateStr);
@@ -287,10 +302,13 @@ function simulateDay(dateStr, opts) {
   const wet = weather === "雨" || weather === "雪";
   const clear = weather === "晴れ" || weather === "風";
   const rare = rareEffective(dateStr);
-  const bedtimeHour = bedtimeHourOf(dateStr);
+  const causal = dateStr >= CAUSAL_START_DATE;
+  const history = opts.history || [];
   const nightowl = !!rare && rare.type === "room-rare-nightowl";
   const prevRare = rareEffective(addDays(dateStr, -1));
   const nightowlContinuation = !!prevRare && prevRare.type === "room-rare-nightowl";
+  // 夜更かしの翌日は早めに寝る (通常22:00へ前倒し)
+  const bedtimeHour = causal && nightowlContinuation ? 22 : bedtimeHourOf(dateStr);
   const tomorrowRare = rareEffective(addDays(dateStr, 1));
   const bathCancelTonight = !!tomorrowRare && tomorrowRare.type === "room-rare-morning-bath";
   const excluded = new Set(opts.excluded || []);
@@ -302,8 +320,93 @@ function simulateDay(dateStr, opts) {
   const carry = {
     prevScene: null, counts: {}, salonDone: false, breakfastDone: false,
     lunchDone: false, dinnerDone: false, bathDone: false, hasGoneOut: false,
-    eveningHome: false, shoppingPending: false,
+    eveningHome: false, shoppingPending: false, lastShoppingScene: null,
   };
+
+  function todayHas(scene) { return (carry.counts[scene] || 0) > 0; }
+  function sceneDaysAgo(scene, maxAgo) {
+    let best = null;
+    for (const day of history) {
+      const ago = Math.round((parseDate(dateStr).utc - parseDate(day.date).utc) / 86400000);
+      if (ago >= 1 && ago <= (maxAgo || 7) && day.scenes.includes(scene)) {
+        if (best === null || ago < best) best = ago;
+      }
+    }
+    return best;
+  }
+  // スペース側 causalBoost と同じ重み
+  function causalBoost(scene) {
+    if (!causal) return 1;
+    let boost = 1;
+    const up = (n) => { boost = Math.max(boost, n); };
+    const marketToday = todayHas(SUPERMARKET);
+    const marketYesterday = sceneDaysAgo(SUPERMARKET, 1) === 1;
+    const bakeryToday = todayHas(BAKERY);
+    const bakeryYesterday = sceneDaysAgo(BAKERY, 1) === 1;
+    const shoppingYesterday =
+      sceneDaysAgo("outing-shopping", 1) === 1 ||
+      sceneDaysAgo("outing-depacos", 1) === 1;
+    const laundryYesterday = sceneDaysAgo(LAUNDRY, 1) === 1;
+    const messyYesterday = sceneDaysAgo("room-rare-messy", 1) === 1;
+    const flowerRecent =
+      todayHas("outing-flower-shop") ||
+      sceneDaysAgo("outing-flower-shop", 3) !== null;
+    const bookRecent =
+      todayHas(BOOKSTORE) || sceneDaysAgo(BOOKSTORE, 3) !== null;
+    const salonYesterday = SALON.some((s) => sceneDaysAgo(s, 1) === 1);
+
+    if (scene === COOKING) {
+      if (marketToday && causalGate(dateStr, "market-cook", 0.85)) up(16);
+      else if (marketYesterday && causalGate(dateStr, "market-cook-next", 0.7)) up(8);
+    }
+    if (scene === FRIDGE) {
+      if (marketToday) up(2);
+      else if (marketYesterday) up(2);
+    }
+    if (scene === HOMECAFE) {
+      if (bakeryToday && causalGate(dateStr, "bakery-cafe", 0.75)) up(3);
+      else if (bakeryYesterday && causalGate(dateStr, "bakery-cafe-next", 0.7)) up(2);
+      if (flowerRecent && causalGate(dateStr, "flower-home", 0.65)) up(2);
+    }
+    if (scene === "room-hobby-plants" && flowerRecent && causalGate(dateStr, "flower-home", 0.65)) up(3);
+    if (scene === DREAD) {
+      if (bookRecent && causalGate(dateStr, "book-read", 0.85)) up(3);
+      else if (flowerRecent && causalGate(dateStr, "flower-home", 0.65)) up(2);
+    }
+    if ((scene === DRESSER || scene === PERFUME || scene === OUTFIT) &&
+        shoppingYesterday && causalGate(dateStr, "shopping-next", 0.75)) up(3);
+    if (scene === DRESSER && salonYesterday && causalGate(dateStr, "salon-showoff", 0.6)) up(2);
+    if ((scene === OUTFIT || scene === DRESSER || scene === BAG || scene === CARDBOARD) &&
+        laundryYesterday && causalGate(dateStr, "laundry-next", 0.8)) up(3);
+    if ((scene === CARDBOARD || scene === BAG || scene === FRIDGE ||
+         scene === DRESSER || scene === LAUNDRY) &&
+        messyYesterday && causalGate(dateStr, "messy-tidy", 0.9)) up(3);
+    if (scene === BATH && todayHas(GYM) && causalGate(dateStr, "gym-care", 0.8)) up(2);
+    if (carry.shoppingPending && carry.lastShoppingScene) {
+      const source = carry.lastShoppingScene;
+      if (source === "outing-depacos" && [DRESSER, PERFUME, SPLURGE].includes(scene)) up(3);
+      if (source === "outing-shopping" && [SPLURGE, CARDBOARD, BAG].includes(scene)) up(3);
+      if (source === "outing-supermarket" && (scene === FRIDGE || scene === COOKING)) up(3);
+      if (source === BAKERY && scene === HOMECAFE) up(3);
+      if (source === "outing-flower-shop" && (scene === HOMECAFE || scene === DRESSER)) up(2);
+      if (source === CONV && (scene === HOMECAFE || scene === BAG)) up(2);
+    }
+    return boost;
+  }
+  // スペース側 weightedCandidates と同じ候補の作り方
+  function weightedCandidates(pool) {
+    const unique = [...new Set(pool)];
+    const min = Math.min.apply(null, unique.map((s) => carry.counts[s] || 0));
+    if (!causal) return pool.filter((s) => (carry.counts[s] || 0) === min);
+    const out = [];
+    for (const scene of unique) {
+      const boost = causalBoost(scene);
+      if ((carry.counts[scene] || 0) !== min && boost <= 1) continue;
+      const base = pool.filter((s) => s === scene).length;
+      for (let i = 0; i < base * boost; i++) out.push(scene);
+    }
+    return out;
+  }
 
   function eligible(scene, slot) {
     const min = slot * 15;
@@ -312,6 +415,8 @@ function simulateDay(dateStr, opts) {
     const cap = COUNT_CAPS[scene] !== undefined ? COUNT_CAPS[scene] : 1;
     if ((carry.counts[scene] || 0) >= cap) return false;
     if (carry.salonDone && SALON.includes(scene)) return false;
+    // 同じサロン施術は数日繰り返さない (因果の連鎖)
+    if (causal && SALON.includes(scene) && sceneDaysAgo(scene, 4) !== null) return false;
     if (scene === FRUIT && carry.breakfastDone) return false;
     if ((scene === LUNCH || scene === TEA || scene === PICNIC) && carry.lunchDone) return false;
     if (scene === DINNER && carry.dinnerDone) return false;
@@ -331,7 +436,12 @@ function simulateDay(dateStr, opts) {
     if (scene === OUTFIT && min >= 600) return false;
     if (scene === COOKING) {
       if (min < 1020 || min >= 1110) return false;
-      if (rngFrom("hakoniwa-cooking:" + dateStr)() >= 0.6) return false;
+      // スーパーで買った食材は、その夕方の料理になりやすい
+      const marketChain =
+        (todayHas(SUPERMARKET) && causalGate(dateStr, "market-cook", 0.85)) ||
+        (sceneDaysAgo(SUPERMARKET, 1) === 1 &&
+          causalGate(dateStr, "market-cook-next", 0.7));
+      if (!marketChain && rngFrom("hakoniwa-cooking:" + dateStr)() >= 0.6) return false;
     }
     if (scene === STUFFED) {
       if (min < 600 || min >= 1110) return false;
@@ -359,11 +469,6 @@ function simulateDay(dateStr, opts) {
         SALON.concat([GYM, SPA, "outing-shopping", CONV, SPLURGE,
           MUSEUM, PICNIC, SAUNA, COOKING]).includes(scene)) return false;
     return true;
-  }
-
-  function minCountOnly(pool) {
-    const min = Math.min.apply(null, pool.map((s) => carry.counts[s] || 0));
-    return pool.filter((s) => (carry.counts[s] || 0) === min);
   }
 
   function chooseScene(slot, rng) {
@@ -401,7 +506,7 @@ function simulateDay(dateStr, opts) {
         if (follow.length) pool = follow;
       }
     }
-    if (pool.length) return pick(rng, minCountOnly(pool));
+    if (pool.length) return pick(rng, weightedCandidates(pool));
     // 緩和条件
     let relaxed = widenPool(slot, kind).filter((s) =>
       s !== carry.prevScene &&
@@ -422,8 +527,13 @@ function simulateDay(dateStr, opts) {
     if (scene === BATH || scene === SPA || scene === SAUNA) carry.bathDone = true;
     if (OUTING.includes(scene)) carry.hasGoneOut = true;
     if (slot >= 62 && !OUTING.includes(scene)) carry.eveningHome = true;
-    if (SHOPPING_SET.includes(scene)) carry.shoppingPending = true;
-    else if (FOLLOW_SET.includes(scene)) carry.shoppingPending = false;
+    if (SHOPPING_SET.includes(scene)) {
+      carry.shoppingPending = true;
+      carry.lastShoppingScene = scene;
+    } else if (carry.shoppingPending && FOLLOW_SET.includes(scene)) {
+      carry.shoppingPending = false;
+      carry.lastShoppingScene = null;
+    }
   }
 
   const upTo = opts.upToSlot !== undefined ? opts.upToSlot : 94;
@@ -502,24 +612,33 @@ function nextDayExcluded(day) {
   return next;
 }
 
-// 前日除外セット。スペース開始日 2026-12-14 から連鎖シミュレーションする
-// (上限120日。それ以前の誤差は連鎖の中でほぼ収束する)。
-function excludedFromPrevDay(dateStr) {
+// 前日除外セットと因果の連鎖の履歴。スペース開始日 2026-12-14 から
+// 連鎖シミュレーションする (上限120日。それ以前の誤差は連鎖の中でほぼ収束する)。
+function chainStateFromPrevDays(dateStr) {
   let start = addDays(dateStr, -120);
   if (start < "2026-12-14") start = "2026-12-14";
   let excluded = new Set();
+  const history = [];
   for (let cur = start; cur < dateStr; cur = addDays(cur, 1)) {
-    excluded = nextDayExcluded(simulateDay(cur, { excluded }));
+    const day = simulateDay(cur, { excluded, history: history.slice(-7) });
+    excluded = nextDayExcluded(day);
+    history.push({ date: cur, scenes: Object.values(day.scenes) });
   }
-  return excluded;
+  return { excluded, history: history.slice(-7) };
+}
+function excludedFromPrevDay(dateStr) {
+  return chainStateFromPrevDays(dateStr).excluded;
 }
 
 // 現在シーン (dateStr, slot15)。奇数 slot は直前保持。
 function sceneAt(dateStr, slot15, weatherOverride) {
   const evenSlot = slot15 - (slot15 % 2);
-  const excluded = excludedFromPrevDay(dateStr);
+  const chain = chainStateFromPrevDays(dateStr);
   const day = simulateDay(dateStr, {
-    weatherOverride, excluded, upToSlot: evenSlot,
+    weatherOverride,
+    excluded: chain.excluded,
+    history: chain.history,
+    upToSlot: evenSlot,
   });
   return day.scenes[evenSlot];
 }
@@ -579,5 +698,5 @@ if (typeof ListWidget !== "undefined" && typeof Script !== "undefined") {
   })();
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { simulateDay, sceneAt, excludedFromPrevDay, nextDayExcluded, rareEffective, SCENES };
+  module.exports = { simulateDay, sceneAt, excludedFromPrevDay, chainStateFromPrevDays, nextDayExcluded, rareEffective, SCENES };
 }

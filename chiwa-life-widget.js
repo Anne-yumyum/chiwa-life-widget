@@ -553,7 +553,7 @@ async function createWidget() {
   try { liveWeather = await fetchLiveWeather(); } catch (e) { liveWeather = null; }
   const scene = sceneAt(dateStr, slot15, liveWeather);
   const entry = SCENES[scene] || SCENES[SLEEP];
-  const file = entry[0], activity = entry[1];
+  const file = entry[0];
 
   const widget = new ListWidget();
   widget.setPadding(0, 0, 0, 0);
@@ -563,13 +563,6 @@ async function createWidget() {
   } catch (e) {
     widget.backgroundColor = new Color("#fdf2f5");
   }
-  widget.addSpacer();
-  const stack = widget.addStack();
-  stack.setPadding(6, 10, 8, 10);
-  stack.backgroundColor = new Color("#ffffff", 0.75);
-  const text = stack.addText(activity);
-  text.font = Font.mediumSystemFont(13);
-  text.textColor = new Color("#8a5a6b");
 
   const next = new Date(now);
   next.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
@@ -581,7 +574,7 @@ if (typeof ListWidget !== "undefined" && typeof Script !== "undefined") {
   (async () => {
     const widget = await createWidget();
     if (config.runsInWidget) Script.setWidget(widget);
-    else widget.presentMedium();
+    else widget.presentSmall();
     Script.complete();
   })();
 }

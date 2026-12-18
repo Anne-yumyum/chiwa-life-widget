@@ -107,6 +107,13 @@ const HOME_DAY_BASE = [HOMECAFE, DREAD, FRIDGE, CARDBOARD, PERFUME, BAG, SPLURGE
 const EVENING_HOME_BASE = ["room-hobby-movie", SPLURGE, CARDBOARD, FRIDGE, PERFUME, HOMECAFE, DREAD, BAG, STUFFED];
 // 新8シーン (2026-12-18追加) は2026-12-19から。過去日のプールは従来どおり。
 const NEW_SCENES_START_DATE = "2026-12-19";
+// 天気同期 (2026-12-18 アンさん「スクリプタブルと出てるシーンが違う」):
+// 2026-12-19から、スペースもウィジェットも天気は Open-Meteo の日別
+// weather_code (東京) を同じ対応表で決め、その日最初に取得した値を
+// 1日固定する (スペースはDB、ウィジェットはキャッシュファイル)。
+// 晴れ/曇り/霧/風の区別ではシーンが変わらない (雨・雪か否かだけ)。
+// 因果の履歴も2026-12-19から両方で作り直す。それ以前は従来どおり。
+const WEATHER_SYNC_START_DATE = "2026-12-19";
 function homeDayOf(newScenes) {
   return newScenes ? HOME_DAY_BASE.concat([FOLDING, FLOWERVASE, CLEANING]) : HOME_DAY_BASE.slice();
 }
@@ -341,7 +348,11 @@ function simulateDay(dateStr, opts) {
   const { weather: saved, mood } = savedWeatherAndMood(dateStr);
   const weather = opts.weatherOverride || saved;
   const wet = weather === "雨" || weather === "雪";
-  const clear = weather === "晴れ" || weather === "風";
+  // 天気同期日からは晴れ/曇り/霧/風のどれでも clear (雨・雪でない
+  // ことだけがシーンを決める)。晴れ/曇りの境界で昼シーンが変わらない。
+  const clear = dateStr >= WEATHER_SYNC_START_DATE
+    ? !wet
+    : (weather === "晴れ" || weather === "風");
   const rare = rareEffective(dateStr);
   const causal = dateStr >= CAUSAL_START_DATE;
   const newScenes = dateStr >= NEW_SCENES_START_DATE;
@@ -703,8 +714,12 @@ function specialEventLogged(scene, slot, day) {
   if (!rule.bands.includes(bandForSlot(slot, scene))) return false;
   const hour = Math.floor(slot / 4);
   if (rule.hours && (hour < rule.hours[0] || hour >= rule.hours[1])) return false;
-  if (rule.weather === "clear" &&
-      !(day.weather === "晴れ" || day.weather === "風" || day.weather === "風の強い日")) return false;
+  if (rule.weather === "clear") {
+    const clear = day.date >= WEATHER_SYNC_START_DATE
+      ? !(day.weather === "雨" || day.weather === "雪")
+      : (day.weather === "晴れ" || day.weather === "風" || day.weather === "風の強い日");
+    if (!clear) return false;
+  }
   return true;
 }
 // その日の大きな出来事から、翌日に休ませるシーンのセットを作る。
@@ -722,28 +737,136 @@ function nextDayExcluded(day) {
   return next;
 }
 
-// 前日除外セットと因果の連鎖の履歴。スペース開始日 2026-12-14 から
-// 連鎖シミュレーションする (上限120日。それ以前の誤差は連鎖の中でほぼ収束する)。
-function chainStateFromPrevDays(dateStr) {
-  let start = addDays(dateStr, -120);
-  if (start < "2026-12-14") start = "2026-12-14";
+// 前日除外セットと因果の連鎖の履歴。天気同期日 (2026-12-19) 以降は
+// 同期日から連鎖シミュレーションする: それ以前の日はスペースと
+// ウィジェットで天気の決め方が違っていたため、保存スロットを再現
+// できない。同期日からは日別天気 (weatherByDate、キャッシュ済み) が
+// スペースと一致するので、履歴も一致する。同期日より前は従来どおり
+// スペース開始日 2026-12-14 から (上限120日)。
+function chainStateFromPrevDays(dateStr, weatherByDate) {
+  let start;
+  if (dateStr >= WEATHER_SYNC_START_DATE) {
+    start = WEATHER_SYNC_START_DATE;
+  } else {
+    start = addDays(dateStr, -120);
+    if (start < "2026-12-14") start = "2026-12-14";
+  }
   let excluded = new Set();
   const history = [];
   for (let cur = start; cur < dateStr; cur = addDays(cur, 1)) {
-    const day = simulateDay(cur, { excluded, history: history.slice(-7) });
+    const day = simulateDay(cur, {
+      weatherOverride: weatherByDate ? weatherByDate[cur] : undefined,
+      excluded,
+      history: history.slice(-7),
+    });
     excluded = nextDayExcluded(day);
     history.push({ date: cur, scenes: Object.values(day.scenes) });
   }
   return { excluded, history: history.slice(-7) };
 }
-function excludedFromPrevDay(dateStr) {
-  return chainStateFromPrevDays(dateStr).excluded;
+function excludedFromPrevDay(dateStr, weatherByDate) {
+  return chainStateFromPrevDays(dateStr, weatherByDate).excluded;
+}
+
+// 連鎖状態のキャッシュ。同期日から毎日シミュレーションすると年々
+// 重くなるので、「その日を決めるための除外セットと履歴」を日付ごとに
+// 保存し、翌日は続きから計算する。シーン決定ロジックを変えたら
+// CHAIN_LOGIC_VERSION を上げること (古いキャッシュは捨てられる)。
+// weatherCount は、その日より前の天気キャッシュ件数。後から過去日の
+// 天気が埋まったら件数が増えてキャッシュは無効になり、再計算する。
+const CHAIN_CACHE_FILE = "chiwa-chain-sync-v1.json";
+const CHAIN_LOGIC_VERSION = 1;
+function readChainCache() {
+  try {
+    if (typeof FileManager === "undefined") return null;
+    const fm = FileManager.local();
+    const path = fm.joinPath(fm.documentsDirectory(), CHAIN_CACHE_FILE);
+    if (!fm.fileExists(path)) return null;
+    const parsed = JSON.parse(fm.readString(path));
+    if (!parsed || parsed.logicVersion !== CHAIN_LOGIC_VERSION ||
+        !parsed.states || typeof parsed.states !== "object") return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+function writeChainCache(cache) {
+  try {
+    if (typeof FileManager === "undefined") return;
+    const fm = FileManager.local();
+    const path = fm.joinPath(fm.documentsDirectory(), CHAIN_CACHE_FILE);
+    fm.writeString(path, JSON.stringify(cache));
+  } catch (e) { /* キャッシュが書けなくても表示は続ける */ }
+}
+function weatherCountBefore(weatherByDate, dateStr) {
+  return Object.keys(weatherByDate || {}).filter((d) => d < dateStr).length;
+}
+// dateStr を決めるための連鎖状態。キャッシュが使えれば続きから、
+// 無ければ同期日から計算する。
+function chainStateFor(dateStr, weatherByDate) {
+  const cache = readChainCache();
+  let start = WEATHER_SYNC_START_DATE;
+  let excluded = new Set();
+  let history = [];
+  if (cache && dateStr >= WEATHER_SYNC_START_DATE) {
+    const candidates = Object.keys(cache.states)
+      .filter((d) => d >= WEATHER_SYNC_START_DATE && d <= dateStr)
+      .sort();
+    const resumeDate = candidates[candidates.length - 1];
+    const state = resumeDate ? cache.states[resumeDate] : null;
+    if (state && state.weatherCount === weatherCountBefore(weatherByDate, resumeDate)) {
+      start = resumeDate;
+      excluded = new Set(state.excluded);
+      history = state.history;
+    }
+  }
+  for (let cur = start; cur < dateStr; cur = addDays(cur, 1)) {
+    const day = simulateDay(cur, {
+      weatherOverride: weatherByDate ? weatherByDate[cur] : undefined,
+      excluded,
+      history: history.slice(-7),
+    });
+    excluded = nextDayExcluded(day);
+    history = history.concat([{ date: cur, scenes: Object.values(day.scenes) }]).slice(-7);
+  }
+  return { excluded, history: history.slice(-7) };
+}
+// 今日の連鎖状態と明日の連鎖状態を保存する (今日を丸ごと決めてから)。
+function rememberChainState(dateStr, weatherByDate, chain) {
+  const fullToday = simulateDay(dateStr, {
+    weatherOverride: weatherByDate ? weatherByDate[dateStr] : undefined,
+    excluded: chain.excluded,
+    history: chain.history,
+  });
+  const tomorrow = addDays(dateStr, 1);
+  const cache = readChainCache() || { logicVersion: CHAIN_LOGIC_VERSION, states: {} };
+  cache.states[dateStr] = {
+    excluded: [...chain.excluded],
+    history: chain.history,
+    weatherCount: weatherCountBefore(weatherByDate, dateStr),
+  };
+  cache.states[tomorrow] = {
+    excluded: [...nextDayExcluded(fullToday)],
+    history: chain.history
+      .concat([{ date: dateStr, scenes: Object.values(fullToday.scenes) }])
+      .slice(-7),
+    weatherCount: weatherCountBefore(weatherByDate, tomorrow),
+  };
+  // 古い状態は、再開用に直近の1件だけ残して捨てる。
+  const dates = Object.keys(cache.states).sort();
+  const keep = new Set([dateStr, tomorrow]);
+  const older = dates.filter((d) => d < dateStr);
+  if (older.length) keep.add(older[older.length - 1]);
+  for (const d of dates) if (!keep.has(d)) delete cache.states[d];
+  writeChainCache(cache);
 }
 
 // 現在シーン (dateStr, slot15)。奇数 slot は直前保持。
-function sceneAt(dateStr, slot15, weatherOverride) {
+// weatherOverride は当日の天気ラベル、weatherByDate は過去日の
+// 日別天気ラベル (日付 -> ラベル)。
+function sceneAt(dateStr, slot15, weatherOverride, weatherByDate) {
   const evenSlot = slot15 - (slot15 % 2);
-  const chain = chainStateFromPrevDays(dateStr);
+  const chain = chainStateFromPrevDays(dateStr, weatherByDate);
   const day = simulateDay(dateStr, {
     weatherOverride,
     excluded: chain.excluded,
@@ -754,13 +877,17 @@ function sceneAt(dateStr, slot15, weatherOverride) {
 }
 
 // ---------- 天気取得 (Open-Meteo 東京) ----------
+// 日別 weather_code -> 天気ラベル。スペース側 weatherLabelFromCode と
+// 完全に同じ対応表。Open-Meteo が出さないコードは曇り (雨にしない)。
 function weatherFromCode(code) {
   if (code === 0 || code === 1) return "晴れ";
   if (code === 2 || code === 3) return "曇り";
   if (code === 45 || code === 48) return "霧";
   if ([71, 73, 75, 77, 85, 86].includes(code)) return "雪";
-  return "雨";
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code)) return "雨";
+  return "曇り";
 }
+// 同期日より前の従来の現在天気 (今日・過去の表示は変えない)。
 async function fetchLiveWeather() {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.69" +
     "&current=weather_code&timezone=Asia%2FTokyo";
@@ -768,6 +895,66 @@ async function fetchLiveWeather() {
   req.timeoutInterval = 5;
   const json = await req.loadJSON();
   return weatherFromCode(json.current.weather_code);
+}
+// 日別天気。スペース側と完全に同じURL。past_days は過去日の履歴
+// シミュレーション用 (キャッシュに無い日を補う)。
+const DAILY_WEATHER_URL =
+  "https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.69" +
+  "&current=temperature_2m&daily=weather_code&timezone=Asia%2FTokyo" +
+  "&past_days=92&forecast_days=1";
+const WEATHER_CACHE_FILE = "chiwa-weather-sync-v1.json";
+function readWeatherCache() {
+  try {
+    if (typeof FileManager === "undefined") return {};
+    const fm = FileManager.local();
+    const path = fm.joinPath(fm.documentsDirectory(), WEATHER_CACHE_FILE);
+    if (!fm.fileExists(path)) return {};
+    const parsed = JSON.parse(fm.readString(path));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+function writeWeatherCache(cache) {
+  try {
+    if (typeof FileManager === "undefined") return;
+    const fm = FileManager.local();
+    const path = fm.joinPath(fm.documentsDirectory(), WEATHER_CACHE_FILE);
+    fm.writeString(path, JSON.stringify(cache));
+  } catch (e) { /* キャッシュが書けなくても表示は続ける */ }
+}
+// 日別天気ラベル (日付 -> ラベル) を返す。その日最初に取得した値を
+// キャッシュに固定し、後から予報コードが変わってもその日の天気は
+// 変えない (スペース側がDBに固定するのと同じ)。取得失敗時は
+// キャッシュだけを返し、無い日は保存天気 (日付シード) に落ちる。
+async function fetchDailyWeather() {
+  const cache = readWeatherCache();
+  try {
+    let json = null;
+    // 一時的な取得失敗で保存天気に落ちるとスペースとずれるので1回だけ再試行。
+    for (let attempt = 0; attempt < 2 && !json; attempt++) {
+      try {
+        const req = new Request(DAILY_WEATHER_URL);
+        req.timeoutInterval = 5;
+        json = await req.loadJSON();
+      } catch (e) {
+        if (attempt === 1) throw e;
+      }
+    }
+    const times = json.daily.time;
+    const codes = json.daily.weather_code;
+    let changed = false;
+    for (let i = 0; i < times.length; i++) {
+      const date = times[i];
+      if (date < WEATHER_SYNC_START_DATE) continue;
+      if (cache[date] === undefined && typeof codes[i] === "number") {
+        cache[date] = weatherFromCode(codes[i]);
+        changed = true;
+      }
+    }
+    if (changed) writeWeatherCache(cache);
+  } catch (e) { /* キャッシュのみで続ける */ }
+  return cache;
 }
 
 // ---------- ウィジェット表示 ----------
@@ -778,9 +965,24 @@ async function createWidget() {
   const dateStr = jst.getUTCFullYear() + "-" + p(jst.getUTCMonth() + 1) + "-" + p(jst.getUTCDate());
   const slot15 = jst.getUTCHours() * 4 + Math.floor(jst.getUTCMinutes() / 15);
 
-  let liveWeather = null;
-  try { liveWeather = await fetchLiveWeather(); } catch (e) { liveWeather = null; }
-  const scene = sceneAt(dateStr, slot15, liveWeather);
+  let scene;
+  if (dateStr >= WEATHER_SYNC_START_DATE) {
+    // 日別天気でスペースと完全同期。取得できなければ保存天気。
+    const weatherByDate = await fetchDailyWeather();
+    const chain = chainStateFor(dateStr, weatherByDate);
+    const day = simulateDay(dateStr, {
+      weatherOverride: weatherByDate[dateStr],
+      excluded: chain.excluded,
+      history: chain.history,
+      upToSlot: slot15 - (slot15 % 2),
+    });
+    scene = day.scenes[slot15 - (slot15 % 2)];
+    rememberChainState(dateStr, weatherByDate, chain);
+  } else {
+    let liveWeather = null;
+    try { liveWeather = await fetchLiveWeather(); } catch (e) { liveWeather = null; }
+    scene = sceneAt(dateStr, slot15, liveWeather);
+  }
   const entry = SCENES[scene] || SCENES[SLEEP];
   const file = entry[0];
 
@@ -808,5 +1010,5 @@ if (typeof ListWidget !== "undefined" && typeof Script !== "undefined") {
   })();
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { simulateDay, sceneAt, excludedFromPrevDay, chainStateFromPrevDays, nextDayExcluded, rareEffective, SCENES };
+  module.exports = { simulateDay, sceneAt, excludedFromPrevDay, chainStateFromPrevDays, chainStateFor, rememberChainState, nextDayExcluded, rareEffective, SCENES, weatherFromCode, savedWeatherAndMood, WEATHER_SYNC_START_DATE, DAILY_WEATHER_URL };
 }
